@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {validPublicKey,validateUpdaterConfig,signingConfiguration,updaterEndpoint} from '../../scripts/updater-signing.mjs';
 import {configurePublicKey} from '../../scripts/set-updater-key.mjs';
-import {assembleRelease,updaterAssetName} from '../../scripts/release-desktop.mjs';
+import {assembleRelease,updaterAssetName,tauriBuildArgs} from '../../scripts/release-desktop.mjs';
 const key=Buffer.from("untrusted comment: minisign public key: A49EF4746FA6E6D7\nRWTX5qZvdPSepDGWg2bz8n6ArQnBMwgQK1geVosorcbLzcunD+KJ+cYe").toString('base64');
 const signature=Buffer.from("untrusted comment: signature from tauri secret key\nRUTX5qZvdPSepPF2zsjvP/L/TQtBLRnWRvaq+4omK1UEugtQp/USrGiI1v762sDy3id3aor7bRC9ETyeot6lMHHrWoZ5hjUM1Qc=\ntrusted comment: timestamp:1791649051\tfile:payload\tversion:2.0.0\nDDq2CLOEl5cQmC2eJRHlnZPVViOZsu1CjpPKQoei4A/XBfkDqGO0B+QMrcrHgEQ5qV3mne75tdFWhJpqUXh9AA==").toString('base64');
 const config=()=>({identifier:'com.scribeforge.desktop',bundle:{createUpdaterArtifacts:true},plugins:{updater:{pubkey:key,requireSignedVersion:true,endpoints:[updaterEndpoint]}}});
@@ -73,4 +73,19 @@ test('release preflight and CI retain signing checks, all targets and the offici
  assert.match(release,/npm\('verify:updater', '--', '--release'\)/);
  for(const token of ['TAURI_SIGNING_PRIVATE_KEY','TAURI_SIGNING_PRIVATE_KEY_PASSWORD','SCRIBEFORGE_UPDATER_PUBLIC_KEY','SCRIBEFORGE_MANUAL_INSTALLERS_ONLY','--example verify_updater','aarch64-apple-darwin','x86_64-apple-darwin','x86_64-pc-windows-msvc'])assert.ok(workflow.includes(token));
  assert.ok(workflow.indexOf('--ci')<workflow.indexOf('Package ScribeForge'));
+});
+
+
+test('signed Mac packaging explicitly selects app and dmg so Tauri creates updater archives',()=>{
+ for(const target of ['aarch64-apple-darwin','x86_64-apple-darwin']){
+  const args=tauriBuildArgs(target,true,'public-config.json');
+  assert.deepEqual(args,['build','--target',target,'--bundles','app,dmg','--config','public-config.json']);
+  assert.ok(args[args.indexOf('--bundles')+1].split(',').includes('app'));
+  assert.equal(tauriBuildArgs(target,false,'config')[4],'dmg');
+ }
+});
+
+test('the macOS updater fix preserves Windows NSIS selection and rejects unsupported targets',()=>{
+ for(const signed of [true,false])assert.deepEqual(tauriBuildArgs('x86_64-pc-windows-msvc',signed,'config'),['build','--target','x86_64-pc-windows-msvc','--bundles','nsis','--config','config']);
+ assert.throws(()=>tauriBuildArgs('unsupported',true,'config'),/Invalid/);
 });

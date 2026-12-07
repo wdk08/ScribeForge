@@ -1,0 +1,202 @@
+name: ScribeForge v2.0.0 controlled recovery
+run-name: Recover ScribeForge v2.0.0 (${{ inputs.controller_sha }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      controller_sha:
+        description: Exact approved main commit containing the recovery controller
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: scribeforge-release-refs/tags/v2.0.0
+  cancel-in-progress: false
+
+env:
+  RECOVERY_CONTROLLER_SHA: ${{ inputs.controller_sha }}
+  SCRIBEFORGE_UPDATER_PUBLIC_KEY: ${{ vars.SCRIBEFORGE_UPDATER_PUBLIC_KEY }}
+  SCRIBEFORGE_MANUAL_INSTALLERS_ONLY: ${{ vars.SCRIBEFORGE_MANUAL_INSTALLERS_ONLY }}
+
+jobs:
+  prepare:
+    if: github.repository == 'wdk08/ScribeForge' && github.ref == 'refs/heads/main' && github.sha == inputs.controller_sha
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.controller_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - name: Install public signature verifier
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Validate exact source, immutable Windows artifact and source provenance
+        run: node scripts/recover-v2.0.0.mjs prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recovery-source-v2.0.0
+          path: |
+            dist/recovery-source/ScribeForge_*
+            dist/recovery-source/provenance-base.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recovery-package-x86_64-pc-windows-msvc
+          path: dist/recovery-windows/
+          if-no-files-found: error
+
+  mac:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    env:
+      RECOVERY_TARGET: ${{ matrix.target }}
+      RECOVERY_APP_DIR: ${{ github.workspace }}/app
+      RECOVERY_SOURCE_DIR: ${{ github.workspace }}/recovery-source
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.controller_sha }}
+          path: controller
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d1d6416de309f9c24ef0c78dc68f077384eb455f
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: recovery-source-v2.0.0
+          path: ${{ github.workspace }}/recovery-source
+      - name: Apply only the approved packaging helper patch to original application source
+        run: node controller/scripts/recover-v2.0.0.mjs prepare-app
+      - run: npm ci
+        working-directory: app
+      - name: Validate signed update inputs
+        working-directory: app
+        run: npm run verify:updater -- --ci
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      - name: Build only this failed Mac package with app and dmg
+        working-directory: app
+        run: node scripts/release-desktop.mjs package ${{ matrix.target }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Verify distributed updater bytes and signed version using the official Tauri plugin
+        working-directory: app
+        run: cargo run --locked --manifest-path src-tauri/Cargo.toml --example verify_updater -- "${{ runner.temp }}/scribeforge-release-config.json" dist/release-package
+      - name: Verify Mac identity, versions, architecture, ad-hoc signature, archive and mounted DMG
+        run: node controller/scripts/recover-v2.0.0.mjs verify-mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recovery-package-${{ matrix.target }}
+          path: app/dist/release-package/
+          if-no-files-found: error
+
+  windows-validation:
+    needs: prepare
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: recovery-package-x86_64-pc-windows-msvc
+          path: package
+      - name: Validate existing Windows installer version and unsigned-publisher policy without rebuilding or executing it
+        shell: pwsh
+        run: |
+          $file = Get-Item 'package/ScribeForge_2.0.0_x64-setup.exe'
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne 'e507ac02efc5347f610c9d3941c86017e171159a20bec0f0aedfdefd9d6a5d8c') { throw 'Original Windows bytes changed.' }
+          $version = $file.VersionInfo
+          if ($version.ProductVersion -ne '2.0.0') { throw 'Windows product version mismatch.' }
+          if ($version.FileMajorPart -ne 2 -or $version.FileMinorPart -ne 0 -or $version.FileBuildPart -ne 0 -or $version.FilePrivatePart -ne 0) { throw 'Windows file version mismatch.' }
+          if ((Get-AuthenticodeSignature $file.FullName).Status -ne 'NotSigned') { throw 'Unexpected Windows publisher signature state.' }
+          Write-Host 'Original Windows installer preserved and validated; no installer execution or compilation.'
+
+  publish:
+    needs: [prepare, mac, windows-validation]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      RECOVERY_SOURCE_DIR: ${{ github.workspace }}/dist/recovery-source
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.controller_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: recovery-package-*
+          path: dist/downloads
+      - uses: actions/download-artifact@v4
+        with:
+          name: recovery-source-v2.0.0
+          path: dist/recovery-source
+      - name: Install public signature verifier
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Gate publication on all packages, signatures, versions, manifests, checksums and provenance
+        run: node scripts/recover-v2.0.0.mjs assemble
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Publish exact existing v2.0.0 tag with verified assets and bounded upload recovery
+        uses: actions/github-script@v7
+        env:
+          RELEASE_TAG: v2.0.0
+        with:
+          script: |
+            if (context.sha !== process.env.RECOVERY_CONTROLLER_SHA) throw new Error('Unapproved recovery source.');
+            const base = JSON.parse(require('node:fs').readFileSync('dist/recovery-source/provenance-base.json', 'utf8'));
+            const ref = (await github.rest.git.getRef({owner:'wdk08',repo:'ScribeForge',ref:'tags/v2.0.0'})).data;
+            require('node:assert/strict').deepEqual(ref.object, base.tagObject, 'Original tag changed before publication.');
+            await require('./scripts/publish-release.cjs')({github, context});
+      - name: Verify every published asset and the automatic updater endpoint without authentication
+        run: node scripts/recover-v2.0.0.mjs verify-public
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recovery-publication-evidence-v2.0.0
+          path: |
+            dist/release-assets/
+            dist/release-notes.md
+          if-no-files-found: warn

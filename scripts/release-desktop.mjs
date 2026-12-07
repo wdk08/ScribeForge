@@ -40,6 +40,15 @@ export function updaterAssetName(target,version,installer){
  return targets[target].bundle==='dmg'?`ScribeForge_${version}_${target.startsWith('aarch64')?'aarch64':'x64'}.app.tar.gz`:installer;
 }
 
+export function tauriBuildArgs(target,signedUpdates,configPath){
+ const platform=targets[target];
+ if(!platform)throw new Error('Invalid ScribeForge release target.');
+ // A DMG's intermediate .app does not select Tauri's updater-enabled app
+ // target. Request app explicitly so Tauri retains/archives/signs it.
+ const bundles=platform.bundle==='dmg'&&signedUpdates?'app,dmg':platform.bundle;
+ return ['build','--target',target,'--bundles',bundles,'--config',configPath];
+}
+
 async function packageDesktop(target) {
   const platform = targets[target];
   if (!platform) throw new Error('Invalid ScribeForge release target.');
@@ -76,8 +85,7 @@ async function packageDesktop(target) {
   if (signedUpdates) config.plugins = { ...sourceConfig.plugins, updater: { ...sourceConfig.plugins.updater, endpoints: [updaterEndpoint], pubkey: publicKey, requireSignedVersion: true } };
   const configPath = resolve(process.env.RUNNER_TEMP || 'dist', 'scribeforge-release-config.json');
   await writeFile(configPath, JSON.stringify(config));
-  execFileSync(process.execPath, [resolve('node_modules/@tauri-apps/cli/tauri.js'), 'build',
-    '--target', target, '--bundles', platform.bundle, '--config', configPath], { stdio: 'inherit', env: environment });
+  execFileSync(process.execPath, [resolve('node_modules/@tauri-apps/cli/tauri.js'), ...tauriBuildArgs(target,signedUpdates,configPath)], { stdio: 'inherit', env: environment });
   const bundle = resolve(environment.CARGO_TARGET_DIR || 'src-tauri/target', target, 'release', 'bundle');
   const files = await filesUnder(bundle);
   const installer = only(files, file => file.endsWith(platform.extension) && file.includes(`${platform.bundle}${process.platform === 'win32' ? '\\' : '/'}`), `${target} installer`);
