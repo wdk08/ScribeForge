@@ -1,6 +1,6 @@
 # ScribeForge integration handoff
 
-Changes remain local to ScribeForge. Version stays 1.0.2 pending approval for the 2.0.0 release. ScriptForge and backend are read-only references.
+Implementation changes belong exclusively to ScribeForge; the owner authorized committing and pushing the release preparation. Version stays 1.0.2 pending approval for the 2.0.0 release. ScriptForge and backend are read-only references.
 
 ## Updated contracts: implemented locally in the backend
 

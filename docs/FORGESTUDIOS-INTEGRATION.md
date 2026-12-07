@@ -57,7 +57,7 @@ On this machine, available temporary toolchains are `/tmp/forge-firebase-tooling
 
 [PDF-PUBLISHING.md](PDF-PUBLISHING.md) records the selectable-text investigation. System PDF printing preserves embedded selectable text; automatic publication still uses raster pages until print-byte capture and layout parity are implemented safely.
 
-Versions stay at 1.0.2. No commits, pushes, tags, release runs or deployments were performed. Existing signing/updater and manual release infrastructure remain intact. Browser production builds exclude emulator configuration and test entry points. Pages retains /ScribeForge/; Hosting targets root / on the existing scribe-forgestudios site. Automatic Hosting deployment is disabled in source until approval of the secure boundary described in [the backend handoff](FORGESTUDIOS-BACKEND-HANDOFF.md).
+Versions stay at 1.0.2. The owner authorized committing and pushing the prepared source. No version tag, release run or Hosting deployment is part of this preparation. See RELEASE-READINESS.md for final checks and the missing repository updater signing configuration. Existing signing/updater and manual release infrastructure remain intact. Browser production builds exclude emulator configuration and test entry points. Pages retains /ScribeForge/; Hosting targets root / on the existing scribe-forgestudios site. Automatic Hosting deployment is disabled in source until approval of the secure boundary described in [the backend handoff](FORGESTUDIOS-BACKEND-HANDOFF.md).
 
 Pages and Hosting have different browser origins. Keep the old origin accessible and explain STF export/import or approved synchronization before cutover; the new origin cannot read old-origin IndexedDB directly.
 
