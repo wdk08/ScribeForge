@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { signingConfiguration } from './updater-signing.mjs';
 import { releaseInstallers, releasePage } from '../js/scribeforge/browser-download.js';
 
 export const targets = {
@@ -32,6 +33,13 @@ function only(paths, accept, label) {
   return matches[0];
 }
 
+// Tauri gives both macOS targets the same original app-archive basename.
+// Release assets need distinct names; copying/renaming does not alter signed bytes.
+export function updaterAssetName(target,version,installer){
+ if(!Object.hasOwn(targets,target)||!/^\d+\.\d+\.\d+$/.test(version))throw Error('Invalid updater artifact identity.');
+ return targets[target].bundle==='dmg'?`ScribeForge_${version}_${target.startsWith('aarch64')?'aarch64':'x64'}.app.tar.gz`:installer;
+}
+
 async function packageDesktop(target) {
   const platform = targets[target];
   if (!platform) throw new Error('Invalid ScribeForge release target.');
@@ -43,12 +51,8 @@ async function packageDesktop(target) {
   const macSigned = Boolean(mac && environment.APPLE_CERTIFICATE && environment.APPLE_CERTIFICATE_PASSWORD && environment.APPLE_SIGNING_IDENTITY);
   const macNotarized = Boolean(macSigned && environment.APPLE_ID && environment.APPLE_PASSWORD && environment.APPLE_TEAM_ID);
   const windowsSigned = Boolean(!mac && environment.SCRIBEFORGE_WINDOWS_THUMBPRINT);
-  const privateKeyConfigured = Boolean(environment.TAURI_SIGNING_PRIVATE_KEY?.trim());
-  const publicKey = environment.SCRIBEFORGE_UPDATER_PUBLIC_KEY?.trim();
-  if (privateKeyConfigured !== Boolean(publicKey)) {
-    throw new Error('Configure both the ScribeForge updater public key and private signing key.');
-  }
-  const signedUpdates = privateKeyConfigured;
+  const sourceConfig=JSON.parse(await readFile('src-tauri/tauri.conf.json','utf8'));
+  const {signedUpdates,publicKey}=signingConfiguration(sourceConfig,environment);
   if (!macSigned) {
     for (const key of Object.keys(environment)) if (key.startsWith('APPLE_')) delete environment[key];
   } else if (!macNotarized) {
@@ -62,14 +66,14 @@ async function packageDesktop(target) {
   if (mac && !macSigned) console.warn('ScribeForge is using ad-hoc signing. The macOS installer will not be notarized.');
   if (!mac && !windowsSigned) console.warn('The ScribeForge Windows installer will be unsigned.');
 
-  const config = { bundle: { createUpdaterArtifacts: signedUpdates } };
-  if (mac && !macSigned) config.bundle.macOS = { signingIdentity: '-' };
+  const config = { version: sourceConfig.version, bundle: { createUpdaterArtifacts: signedUpdates } };
+  if (mac && !macSigned) config.bundle.macOS = { ...sourceConfig.bundle.macOS, signingIdentity: '-' };
   if (windowsSigned) config.bundle.windows = {
-    certificateThumbprint: environment.SCRIBEFORGE_WINDOWS_THUMBPRINT,
+    ...sourceConfig.bundle.windows, certificateThumbprint: environment.SCRIBEFORGE_WINDOWS_THUMBPRINT,
     digestAlgorithm: 'sha256',
     timestampUrl: 'http://timestamp.digicert.com',
   };
-  if (signedUpdates) config.plugins = { updater: { endpoints: [updaterEndpoint], pubkey: publicKey, requireSignedVersion: true } };
+  if (signedUpdates) config.plugins = { ...sourceConfig.plugins, updater: { ...sourceConfig.plugins.updater, endpoints: [updaterEndpoint], pubkey: publicKey, requireSignedVersion: true } };
   const configPath = resolve(process.env.RUNNER_TEMP || 'dist', 'scribeforge-release-config.json');
   await writeFile(configPath, JSON.stringify(config));
   execFileSync(process.execPath, [resolve('node_modules/@tauri-apps/cli/tauri.js'), 'build',
@@ -83,7 +87,7 @@ async function packageDesktop(target) {
   let updateAsset;
   if (signedUpdates) {
     const updater = mac ? only(files, file => file.endsWith('.app.tar.gz'), `${target} updater archive`) : installer;
-    updateAsset = basename(updater);
+    updateAsset = updaterAssetName(target,sourceConfig.version,basename(installer));
     if (updater !== installer) await copyFile(updater, join(output, updateAsset));
     await copyFile(`${updater}.sig`, join(output, `${updateAsset}.sig`));
   }
@@ -92,7 +96,11 @@ async function packageDesktop(target) {
   }));
 }
 
-export async function assembleRelease(input, output, tag, publicKey) {
+function verifySignature(artifact,publicKey,signature){
+  execFileSync('minisign',['-Vm',artifact,'-P',publicKey,'-x',signature],{stdio:'inherit'});
+}
+
+export async function assembleRelease(input, output, tag, publicKey, {notes='',verify=verifySignature}={}) {
   const version = tag.match(/^v(\d+\.\d+\.\d+)(?:-scribeforge)?$/)?.[1];
   if (!version) throw new Error('Invalid release tag.');
   const files = await filesUnder(input);
@@ -123,7 +131,10 @@ export async function assembleRelease(input, output, tag, publicKey) {
     const asset = await include(directory, installer);
     assets.push(asset);
     signingNotes.push(`- ${targets[target].platform} installer: ${signing}`);
+    if (!installer.endsWith(targets[target].extension)) throw new Error('Wrong installer type for '+target);
     if (updateAsset) {
+      const expected=target==='aarch64-apple-darwin'?/_(?:aarch64|arm64)\.app\.tar\.gz$/:/_(?:x64|x86_64)\.app\.tar\.gz$/;
+      if (targets[target].bundle==='dmg'?!expected.test(updateAsset):updateAsset!==installer) throw new Error('Wrong updater artifact for '+target);
       if (!publicKey) throw new Error('The ScribeForge updater public key is missing.');
       const update = updateAsset === installer ? asset : await include(directory, updateAsset);
       await include(directory, `${updateAsset}.sig`);
@@ -138,7 +149,7 @@ export async function assembleRelease(input, output, tag, publicKey) {
       }
       const verificationSignature = join(directory, 'verify.minisig');
       await writeFile(verificationSignature, sigText);
-      execFileSync('minisign', ['-Vm', join(directory, updateAsset), '-P', pubkeyLine, '-x', verificationSignature], { stdio: 'inherit' });
+      await verify(join(directory,updateAsset),pubkeyLine,verificationSignature);
       platforms[targets[target].platform] = { signature, url: update.browser_download_url };
     }
   }
@@ -146,7 +157,7 @@ export async function assembleRelease(input, output, tag, publicKey) {
   const manifestCount = Object.keys(platforms).length;
   if (publicKey && manifestCount !== Object.keys(targets).length) throw new Error('Signed updater assets are incomplete.');
   if (manifestCount) {
-    await writeFile(join(output, 'latest.json'), JSON.stringify({ version, pub_date: new Date().toISOString(), platforms }, null, 2) + '\n');
+    await writeFile(join(output, 'latest.json'), JSON.stringify({ version, notes, pub_date: new Date().toISOString(), platforms }, null, 2) + '\n');
   }
   return signingNotes.sort();
 }
@@ -155,8 +166,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const [command, arg] = process.argv.slice(2);
   if (command === 'package') await packageDesktop(arg);
   else if (command === 'assemble') {
-    const notes = await assembleRelease('dist/downloads', 'dist/release-assets', arg, process.env.SCRIBEFORGE_UPDATER_PUBLIC_KEY);
     const releaseNotes = await readFile(releaseNotesPath(arg), 'utf8');
+    const notes = await assembleRelease('dist/downloads', 'dist/release-assets', arg, process.env.SCRIBEFORGE_MANUAL_INSTALLERS_ONLY==='true'?undefined:process.env.SCRIBEFORGE_UPDATER_PUBLIC_KEY,{notes:releaseNotes.trim()});
     await writeFile('dist/release-notes.md', `${releaseNotes.trimEnd()}\n\n### Installer signing\n\n${notes.join('\n')}\n`);
   } else throw new Error('Expected package or assemble.');
 }

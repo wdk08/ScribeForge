@@ -37,6 +37,12 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - run: npm ci
+      - name: Validate updater signing inputs without exposing credentials
+        run: npm run verify:updater -- --ci
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          SCRIBEFORGE_UPDATER_PUBLIC_KEY: ${{ vars.SCRIBEFORGE_UPDATER_PUBLIC_KEY }}
+          SCRIBEFORGE_MANUAL_INSTALLERS_ONLY: ${{ vars.SCRIBEFORGE_MANUAL_INSTALLERS_ONLY }}
       - name: Validate package metadata
         shell: bash
         run: npm run verify:release -- "$RELEASE_TAG"
@@ -75,6 +81,10 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           SCRIBEFORGE_UPDATER_PUBLIC_KEY: ${{ vars.SCRIBEFORGE_UPDATER_PUBLIC_KEY }}
+          SCRIBEFORGE_MANUAL_INSTALLERS_ONLY: ${{ vars.SCRIBEFORGE_MANUAL_INSTALLERS_ONLY }}
+      - name: Verify generated updater bytes and signed version through the official Tauri plugin
+        if: vars.SCRIBEFORGE_UPDATER_PUBLIC_KEY != '' && vars.SCRIBEFORGE_MANUAL_INSTALLERS_ONLY != 'true'
+        run: cargo run --locked --manifest-path src-tauri/Cargo.toml --example verify_updater -- ${{ runner.temp }}/scribeforge-release-config.json src-tauri/target/${{ matrix.target }}/release/bundle
       - uses: actions/upload-artifact@v4
         with:
           name: scribeforge-${{ matrix.target }}
@@ -98,13 +108,14 @@ jobs:
           pattern: scribeforge-*
           path: dist/downloads
       - name: Install updater signature verifier when configured
-        if: vars.SCRIBEFORGE_UPDATER_PUBLIC_KEY != ''
+        if: vars.SCRIBEFORGE_UPDATER_PUBLIC_KEY != '' && vars.SCRIBEFORGE_MANUAL_INSTALLERS_ONLY != 'true'
         run: sudo apt-get update && sudo apt-get install -y minisign
       - name: Validate and assemble desktop assets
         run: node scripts/release-desktop.mjs assemble "$RELEASE_TAG"
         env:
           RELEASE_TAG: ${{ github.ref_name }}
           SCRIBEFORGE_UPDATER_PUBLIC_KEY: ${{ vars.SCRIBEFORGE_UPDATER_PUBLIC_KEY }}
+          SCRIBEFORGE_MANUAL_INSTALLERS_ONLY: ${{ vars.SCRIBEFORGE_MANUAL_INSTALLERS_ONLY }}
       - name: Publish complete release with bounded upload retries
         uses: actions/github-script@v7
         env:

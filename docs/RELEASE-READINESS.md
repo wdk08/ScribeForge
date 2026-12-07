@@ -11,16 +11,16 @@ Client emulator tests exercise the current source contracts for independent defa
 ## Final validation
 
 - Release identity/version/storage preflight and JavaScript syntax checks pass.
-- 32 JavaScript regressions, 22 browser regressions and eight native Rust tests pass. The normally ignored native callback fixture is explicitly exercised by the authentication acceptance tests.
+- 36 JavaScript regressions, 22 browser regressions and eight native Rust tests pass. The normally ignored native callback fixture is explicitly exercised by the authentication acceptance tests.
 - The complete 12-workflow ScribeForge emulator acceptance suite passed in one final run against the updated backend source.
 - Production Pages/browser and root-URL Hosting builds pass, with offline smoke checks. They contain the registered production app configuration and exclude the demo configuration/test entry points.
 - Existing STF formatting, IDs, cover artwork and local-storage isolation remain compatible. Compression round trips and performance measurements are in storage-benchmarks.json.
 
-## Desktop distribution and updater gap
+## Desktop distribution and updater signing
 
 The workflow targets aarch64-apple-darwin, x86_64-apple-darwin and x86_64-pc-windows-msvc and requires all three installers before publishing. Asset upload retries, integrity readback and version-bound updater signature verification are implemented. The production bundle ID remains com.scribeforge.desktop, the development ID stays separate, and the updater endpoint is the ScribeForge GitHub release's latest.json.
 
-GitHub currently reports no repository Actions secrets or variables. Therefore updater signing is **not configured**: TAURI_SIGNING_PRIVATE_KEY and SCRIBEFORGE_UPDATER_PUBLIC_KEY are missing, as is the optional private-key password secret. Platform signing credentials are also absent. The current v1.0.2 release contains only three manual installers. The existing workflow can produce manual installers (ad-hoc macOS, unsigned Windows), but will omit signed updater artifacts/latest.json until the owner supplies a ScribeForge-specific key pair. No key was read, generated or committed. Do not describe automatic update delivery as production-ready until this is resolved.
+Updater signing setup is complete. The configured application key matches the repository SCRIBEFORGE_UPDATER_PUBLIC_KEY variable; both TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secret names are present. GitHub checks expose metadata only, not secret contents. No private key or password was read or committed by this preparation. Actual CI signing/verifying remains the check that the encrypted key/password and produced artifacts match. The existing v1.0.2 installers lack updater trust configuration; install the first updater-enabled 2.0.0 manually. The explicit manual-only fallback remains available, but is not selected for this release.
 
 No installers were built in this preparation. Local native tests validate the updater against controlled signed fixtures; actual Intel/Windows packaging and installed-update/restart checks remain platform release validation.
 
@@ -33,3 +33,11 @@ Publication PDFs remain rasterized; native print produces selectable text, but a
 ## Owner release steps
 
 After the approved source commit is pushed and the checkout is clean, run `npm run release`, select major or 2.0.0, review validation and type v2.0.0 only when ready. The script synchronizes versions, commits and atomically pushes the tag; GitHub Actions then builds the three installer targets. Configure updater signing first if automatic delivery is required. Keep Hosting disabled through this desktop release.
+
+## Signed-updater preparation follow-up
+
+Public-key configuration/preflight now supports a committed ScribeForge key, encrypted GitHub secrets and a matching public variable. CI verifies actual bytes and signed version with the official plugin, and assembly prevents Mac architecture name collisions and retains manifest release notes. All local regression and signature-fixture checks pass; the owner completed the real key setup and public/GitHub readiness checks pass. See UPDATER-SIGNING.md for exact commands and validation boundaries. No private key was generated/read and no release, version change, Hosting deployment or IAM change was performed.
+
+## Final configured-key preflight
+
+The validation-only `npm run release -- --check v1.0.2` checks GitHub public-key/secret-name setup, release identity, syntax, all 36 JavaScript tests, the production browser build/Pages smoke test, 22 browser cases and eight native Rust tests. No version bump, tag or publication occurs in this mode. A staged-source audit checks for private keys, service-account credentials, password literals and credential files before the authorized main-branch commit/push. Only the public verification key belongs in the Tauri configuration. Hosting remains disabled and no production IAM changes are made.

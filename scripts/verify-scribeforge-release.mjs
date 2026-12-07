@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {validateUpdaterConfig} from './updater-signing.mjs';
 import { releaseNotesPath } from './release-desktop.mjs';
 import { readFile } from 'node:fs/promises';
 import { releaseAPI, releasePage } from '../js/scribeforge/browser-download.js';
@@ -22,12 +23,7 @@ assert.equal(config.productName, 'ScribeForge');
 assert.equal(config.identifier, 'com.scribeforge.desktop');
 assert.equal(dev.identifier, 'com.scribeforge.desktop.dev');
 assert.deepEqual(config.bundle.fileAssociations.flatMap(item => item.ext), ['stf']);
-assert.equal(config.bundle.createUpdaterArtifacts, false);
-assert.deepEqual(config.plugins?.updater, {
-  endpoints: [`${releasePage}/download/latest.json`],
-  pubkey: '',
-  requireSignedVersion: true,
-});
+validateUpdaterConfig(config);
 assert.match(cargo, /^name = "scribeforge"$/m);
 assert.equal(cargo.match(/^\[package\]\r?\nname = "scribeforge"\r?\nversion = "([^"]+)"/m)?.[1], pkg.version);
 assert.equal(cargoLock.match(/^name = "scribeforge"\r?\nversion = "([^"]+)"/m)?.[1], pkg.version);

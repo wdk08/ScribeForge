@@ -22,7 +22,8 @@
     "test:pages": "playwright test --config playwright.pages.config.js",
     "build:hosting": "node scripts/build-hosting.mjs",
     "forge:emulators": "node scripts/forge-emulators.mjs",
-    "test:hosting": "playwright test --config playwright.hosting.config.js"
+    "test:hosting": "playwright test --config playwright.hosting.config.js",
+    "verify:updater": "node scripts/check-updater-signing.mjs"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

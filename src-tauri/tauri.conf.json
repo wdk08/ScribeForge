@@ -30,7 +30,7 @@
       "endpoints": [
         "https://github.com/wdk08/ScribeForge/releases/latest/download/latest.json"
       ],
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk4RjI5NjQxRjBBNkI2NTAKUldSUXRxYndRWmJ5bURMd2dpd21NdzBNSlczQmxhd05lZEJaak9KT1FpWmpOY0JOMisvMDBjdnoK",
       "requireSignedVersion": true
     }
   },
@@ -50,7 +50,7 @@
     "macOS": {
       "minimumSystemVersion": "12.0"
     },
-    "createUpdaterArtifacts": false,
+    "createUpdaterArtifacts": true,
     "windows": {
       "nsis": {
         "installMode": "currentUser"

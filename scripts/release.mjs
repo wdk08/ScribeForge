@@ -20,6 +20,7 @@ const write = (file, contents) => writeFileSync(new URL(`../${file}`, import.met
 const npm = (...args) => run(process.execPath, [process.env.npm_execpath, 'run', ...args]);
 
 function validate(tag) {
+  npm('verify:updater', '--', '--release');
   npm('verify:release', '--', tag);
   for (const script of ['check', 'test', 'build:browser', 'test:pages', 'test:browser', 'test:desktop']) npm(script);
 }

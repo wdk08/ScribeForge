@@ -21,7 +21,7 @@
 
 Existing STF files, stable IDs, local application data, custom styles and cover designs remain compatible. Published PDFs currently use raster manuscript pages; system PDF exports can preserve selectable text. Dust-jacket/flap editing is not part of the current document schema.
 
-Desktop builds retain com.scribeforge.desktop. Signed automatic updater artifacts require the repository signing secret and matching public-key variable; neither is currently configured. The existing workflow can produce manual installers, using ad-hoc macOS signing and unsigned Windows packages when platform credentials are absent.
+Desktop builds retain com.scribeforge.desktop. Signed automatic updater artifacts use the separately configured ScribeForge key pair, with only its public verification key in source and the private key/password in GitHub Actions secrets. The existing workflow can produce manual installers, using ad-hoc macOS signing and unsigned Windows packages when platform credentials are absent.
 
 The source/configuration version stays at 1.0.2 until the owner runs the interactive release command and selects 2.0.0. No 2.0.0 release or tag has been created.
 
