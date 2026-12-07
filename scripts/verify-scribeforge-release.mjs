@@ -33,7 +33,7 @@ assert.equal(cargo.match(/^\[package\]\r?\nname = "scribeforge"\r?\nversion = "(
 assert.equal(cargoLock.match(/^name = "scribeforge"\r?\nversion = "([^"]+)"/m)?.[1], pkg.version);
 assert.match(storage, /com\.scribeforge\.desktop\.dev.*com\.scribeforge\.desktop/);
 assert.match(native, /app_data_dir\(\)/);
-assert.match(vite, /base: '\/ScribeForge\//);
+assert.ok(vite.includes("base: process.env.SCRIBEFORGE_HOSTING_BUILD === 'true' ? '/' : '/ScribeForge/'"));
 assert.equal(releasePage, 'https://github.com/wdk08/ScribeForge/releases/latest');
 assert.equal(releaseAPI, 'https://api.github.com/repos/wdk08/ScribeForge/releases/latest');
 assert.ok((await read(releaseNotesPath(tag))).trim(), "Release notes must contain text.");

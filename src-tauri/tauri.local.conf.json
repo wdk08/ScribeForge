@@ -11,7 +11,10 @@
         "minHeight": 540,
         "dragDropEnabled": false
       }
-    ]
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' https://apis.google.com; frame-src 'self' http://127.0.0.1:* https://forge-62b54.firebaseapp.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* https://*.googleapis.com https://*.cloudfunctions.net https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://forge-62b54.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'"
+    }
   },
   "bundle": {
     "active": false

@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 export const legalFiles = ['LICENSE', 'COPYRIGHT', 'THIRD_PARTY_NOTICES.md', 'SOURCE_CODE.md'];
 const assets = [
   'index.html', 'editor.html', 'ScribeForge.png', 'js/theme.js',
-  ...['editor', 'home', 'files', 'layout', 'editor-features', 'theme', 'prose', 'table-read', 'profanity', 'writing-statistics'].map(name => `css/${name}.css`),
+  ...['editor', 'home', 'files', 'layout', 'editor-features', 'theme', 'prose', 'table-read', 'profanity', 'writing-statistics', 'forge', 'updates'].map(name => `css/${name}.css`),
 ];
 
 export async function copyNotices(output) {
@@ -16,6 +16,8 @@ export async function copyNotices(output) {
     '@babel/runtime', 'canvg', 'core-js', 'dompurify', 'fast-png', 'html2canvas', 'iobuffer', 'pako', 'raf', 'svg-pathdata',
     ...['commands', 'history', 'keymap', 'model', 'state', 'transform', 'view'].map(name => `prosemirror-${name}`)];
   const licenseFiles = [
+    ['@grpc/grpc-js', 'LICENSE', 'firebase-apache-2'],
+    ['idb', 'LICENSE', 'firebase-idb'],
     ...runtimeLicenses.map(pkg => [pkg, 'LICENSE', pkg.replace('/', '-')]),
     ['dompurify', 'LICENSE-MPL', 'dompurify-mpl'],
     ['performance-now', 'license.txt', 'performance-now'],
@@ -29,6 +31,12 @@ export async function copyNotices(output) {
 }
 
 export async function prepare(target, dev, watch = false) {
+  await build({
+    absWorkingDir: root, entryPoints: ['js/forge/sdk.js'], bundle: true, format: 'esm', minify: true,
+    target: 'es2022', outfile: resolve(root, 'vendor/firebase/sdk.mjs'), legalComments: 'linked',
+  });
+  if (dev && !['emulator', 'live'].includes(process.env.SCRIBEFORGE_FIREBASE_MODE ?? 'emulator')) throw new Error('Invalid development Firebase mode.');
+  if (dev && !Number.isInteger(Number(process.env.SCRIBEFORGE_EMULATOR_PORT_OFFSET ?? 0))) throw new Error('Invalid emulator port offset.');
   const output = resolve(root, 'dist', target);
   await rm(output, { recursive: true, force: true });
   for (const asset of assets) {
@@ -38,9 +46,22 @@ export async function prepare(target, dev, watch = false) {
   }
   await copyNotices(output);
   const options = {
-    absWorkingDir: root, entryPoints: { library: 'js/scribeforge/home.js', manuscript: 'js/scribeforge/editor.js' },
-    bundle: true, format: 'esm', target: ['safari15.6', 'chrome105', 'firefox103'], outdir: resolve(output, 'app'),
-    define: { __SCRIBEFORGE_DEV__: JSON.stringify(dev), __SCRIBEFORGE_OFFLINE__: 'false' },
+    absWorkingDir: root, entryPoints: {
+      library: 'js/scribeforge/home.js', manuscript: 'js/scribeforge/editor.js',
+      ...(dev && process.env.SCRIBEFORGE_TEST_MODE === 'true' ? { 'forge-test': 'tests/scribeforge/emulator/test-entry.js' } : {}),
+    },
+    bundle: true, splitting: true, format: 'esm', target: ['safari15.6', 'chrome105', 'firefox103'], outdir: resolve(output, 'app'),
+    define: {
+      __SCRIBEFORGE_DEV__: JSON.stringify(dev), __SCRIBEFORGE_OFFLINE__: 'false',
+      __SCRIBEFORGE_FIREBASE_MODE__: JSON.stringify(dev ? process.env.SCRIBEFORGE_FIREBASE_MODE ?? 'emulator' : 'production'),
+      __SCRIBEFORGE_EMULATOR_OFFSET__: JSON.stringify(Number(process.env.SCRIBEFORGE_EMULATOR_PORT_OFFSET ?? 0)),
+    },
+    plugins: dev ? [] : [{
+      name: 'production-forge-config',
+      setup(builder) {
+        builder.onResolve({ filter: /forge-config\.js$/ }, () => ({ path: resolve(root, 'js/forge/forge-config.production.js') }));
+      },
+    }],
     legalComments: 'linked', minify: !dev,
   };
   if (watch) {

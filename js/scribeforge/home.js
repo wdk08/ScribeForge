@@ -1,10 +1,12 @@
 import { setupLibraryStatistics } from './library-statistics.js';
 import { encodeManuscript } from './model.js';
-import { libraryStore } from './storage.js';
+import { unifiedStore, observeLibrary, librarySyncError, synchronizeLibrary } from '../forge/library.js';
+import { setupAccountMenu, dialog, h, field, button, busy } from '../forge/forge-ui.js';
+import { syncIndicator } from '../forge/status.js';
 import { connectUpdates } from './updates.js';
 import { $, connectDesktopClose, connectImport, createManuscript, documentURL, errorMessage, exportBytes, fileName } from './ui.js';
 
-const store = libraryStore();
+const store = unifiedStore;
 const open = id => { location.href = documentURL(id); };
 const showError = message => {
   $('library-error').textContent = message;
@@ -46,7 +48,19 @@ function cardMenu(item, title) {
   menu.addEventListener('toggle', () => {
     if (menu.open) for (const other of document.querySelectorAll('.card-menu[open]')) if (other !== menu) other.open = false;
   });
-  options.append(exportButton, deleteButton);
+  const renameButton = button('Rename', () => {
+    const modal = dialog('Rename manuscript');
+    const name = h('input', { value: title, maxLength: 200, required: true });
+    modal.body.append(field('Manuscript title', name), button('Rename', event => busy(event.currentTarget, modal.status, async () => {
+      if (!name.value.trim()) throw new Error('Enter a manuscript title.');
+      const latest = await store.get(item.id);
+      if (!latest) throw new Error('The manuscript is unavailable.');
+      await store.put({ ...latest.current, metadata: { ...latest.current.metadata, title: name.value.trim() } }, latest.revision, latest.activity);
+      modal.element.close();
+      await load();
+    })));
+  });
+  options.append(exportButton, renameButton, deleteButton);
   menu.append(trigger, options);
   return menu;
 }
@@ -80,11 +94,16 @@ function render() {
     kind.textContent = item.error ? 'RECOVERY NEEDED' : 'MANUSCRIPT';
     const title = document.createElement('button');
     title.className = 'card-title';
+    const cloud = syncIndicator(item.id);
+    const titleRow = document.createElement('div');
+    titleRow.className = 'card-title-row';
+    titleRow.append(title);
+    if (cloud) titleRow.append(cloud);
     title.textContent = item.metadata?.title || (item.error ? item.id : 'Untitled Manuscript');
     const detail = document.createElement('small');
     detail.textContent = item.error ?? (item.updated ? new Date(item.updated).toLocaleDateString() : '');
     title.addEventListener('click', () => open(item.id));
-    metadata.append(cardMenu(item, title.textContent), kind, title, detail);
+    metadata.append(cardMenu(item, title.textContent), kind, titleRow, detail);
     card.append(preview, metadata);
     return card;
   }));
@@ -98,6 +117,7 @@ async function load() {
   try {
     manuscripts = (await store.list()).sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0));
     render();
+    if (librarySyncError) showError('Cloud synchronization paused: ' + errorMessage(librarySyncError));
     $('new-manuscript').disabled = false;
     $('import').disabled = false;
   } catch (error) { showError(errorMessage(error)); }
@@ -153,4 +173,12 @@ connectImport(store, open, showError);
 const updates = connectUpdates();
 connectDesktopClose(async () => {}, showError, () => updates?.busy);
 window.addEventListener('pageshow', event => { if (event.persisted) void load(); });
+setupAccountMenu();
+const retryCloud = document.createElement('button');
+retryCloud.textContent = 'Retry cloud synchronization';
+retryCloud.addEventListener('click', () => void synchronizeLibrary(true));
+$('library-error').after(retryCloud);
+observeLibrary(() => { retryCloud.hidden = !librarySyncError; });
+retryCloud.hidden = true;
+observeLibrary(() => void load());
 void load();

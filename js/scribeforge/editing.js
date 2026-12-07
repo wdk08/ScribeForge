@@ -208,8 +208,8 @@ export function chapterOverride(enabled, settings) {
 function indentParagraphs(direction, getSettings) {
   return (state, dispatch) => updateParagraphs(state, dispatch, node => {
     const settings = getSettings();
-    const left = resolvedParagraph(node, settings).left;
-    return { left: Math.min(288, Math.max(0, left + direction * (settings.indentStep ?? 36))) };
+    const first = resolvedParagraph(node, settings).indent;
+    return { indent: Math.min(288, Math.max(0, first + direction * (settings.indentStep ?? 36))) };
   });
 }
 

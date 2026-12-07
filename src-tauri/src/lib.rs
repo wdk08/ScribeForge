@@ -1,3 +1,4 @@
+mod forge_auth;
 mod manuscripts;
 mod storage;
 mod updates;
@@ -193,6 +194,11 @@ fn print_manuscript(window: tauri::WebviewWindow) -> Result<()> {
         .map_err(|error| Failure::new("PrintError", error.to_string()))
 }
 
+#[tauri::command]
+fn desktop_forge(action: String, body: Value) -> Result<Value> {
+    forge_auth::run(&action, &body, tauri::is_dev())
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -237,6 +243,7 @@ pub fn run() {
                         error.message
                     )
                 })?;
+            updates::menu(app.handle())?;
             app.manage(Desktop {
                 library,
                 pending: Mutex::new(paths),
@@ -260,8 +267,10 @@ pub fn run() {
             desktop_export,
             desktop_close,
             print_manuscript,
+            desktop_forge,
             updates::desktop_update_check,
-            updates::desktop_update_dismiss,
+            updates::desktop_app_info,
+            updates::desktop_update_restart,
             updates::desktop_update_download,
             updates::desktop_update_install
         ])

@@ -171,7 +171,7 @@ export function createPagination(view, paper) {
         }
         const footer = document.createElement('span');
         footer.className = 'manuscript-page-footer';
-        footer.textContent = [settings.footer, String(index + 1)].filter(Boolean).join(' · ');
+        footer.textContent = [settings.footer, settings.pageNumbers ? String(index + 1) : ''].filter(Boolean).join(' · ');
         sheet.append(footer);
         return sheet;
       }));

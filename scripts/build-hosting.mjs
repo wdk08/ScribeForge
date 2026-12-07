@@ -1,0 +1,13 @@
+import { build } from 'vite';
+import { copyNotices } from './build-desktop.mjs';
+import { readFile, writeFile, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+process.env.SCRIBEFORGE_HOSTING_BUILD = 'true';
+await build();
+const output = 'dist/hosting';
+const assets = await readdir(output + '/assets');
+const shell = ['index.html', 'editor.html', ...assets.sort().map(file => 'assets/' + file)];
+const hash = createHash('sha256');
+for (const file of shell) hash.update(await readFile(output + '/' + file));
+await writeFile(output + '/offline.js', `const ASSETS = ${JSON.stringify(shell)};\nconst REVISION = '${hash.digest('hex').slice(0,16)}';\n` + await readFile('scripts/browser-worker.js', 'utf8'));
+await copyNotices(output);

@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-12-07T20:27:57.269Z",
+  "sources": [
+    {
+      "url": "https://www.gutenberg.org/cache/epub/1342/pg1342.txt",
+      "sha256": "3f6bb9d6f78e0293b56acd4714dd68cb7d6d1d293402031ce9d5a216bcaf9d75",
+      "bytes": 772386
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/2701/pg2701.txt",
+      "sha256": "b5e88b71a1cda068e9ab1d94344c9d932338ba6da1a66def97a1aecd9cfcc87d",
+      "bytes": 1276315
+    }
+  ],
+  "note": "Varied public-domain prose without repetition; mixed styles, Unicode, manual breaks and front/two/wrap covers. Artwork referenced twice is stored once. Dust jackets and inline manuscript images do not exist in the current editor schema.",
+  "results": [
+    {
+      "name": "Small",
+      "paragraphs": 104,
+      "words": 1566,
+      "coverLayout": "front",
+      "originalBytes": 4825836,
+      "compactBytes": 4773906,
+      "snapshotJSONBytes": 43616,
+      "gzipBytes": 5748,
+      "compressionRatio": 7.59,
+      "assetBytes": 1773931,
+      "assets": 1,
+      "packMs": 278,
+      "restoreMs": 96,
+      "roundTrip": "exact"
+    },
+    {
+      "name": "Medium",
+      "paragraphs": 2513,
+      "words": 127360,
+      "coverLayout": "two",
+      "originalBytes": 7513530,
+      "compactBytes": 6254691,
+      "snapshotJSONBytes": 1524401,
+      "gzipBytes": 308068,
+      "compressionRatio": 4.95,
+      "assetBytes": 1773931,
+      "assets": 1,
+      "packMs": 526,
+      "restoreMs": 244,
+      "roundTrip": "exact"
+    },
+    {
+      "name": "Large",
+      "paragraphs": 5327,
+      "words": 340156,
+      "coverLayout": "wrap",
+      "originalBytes": 11038145,
+      "compactBytes": 8369492,
+      "snapshotJSONBytes": 3639202,
+      "gzipBytes": 856957,
+      "compressionRatio": 4.25,
+      "assetBytes": 1773931,
+      "assets": 1,
+      "packMs": 699,
+      "restoreMs": 374,
+      "roundTrip": "exact"
+    }
+  ]
+}

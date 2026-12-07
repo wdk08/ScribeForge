@@ -1,0 +1,49 @@
+name: Firebase Hosting after a stable release
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [ScribeForge desktop release]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: scribeforge-firebase-hosting
+  cancel-in-progress: false
+jobs:
+  deploy:
+    # Disabled in source until the owner approves and verifies the secure deployment boundary.
+    if: false && github.event_name == 'workflow_run' && github.repository == 'wdk08/ScribeForge' && vars.SCRIBEFORGE_FIREBASE_DEPLOY_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v')
+    runs-on: ubuntu-latest
+    environment: firebase-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a public stable release and resolve its exact application source
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          RELEASE_WORKFLOW_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/hosting-release.mjs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build:hosting
+      - name: Require the approved ScribeForge site deployment broker
+        env:
+          HOSTING_BROKER_URL: ${{ vars.SCRIBEFORGE_HOSTING_BROKER_URL }}
+          HOSTING_SOURCE_COMMIT: ${{ steps.release.outputs.commit }}
+        run: node scripts/hosting-broker.mjs

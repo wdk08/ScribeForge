@@ -16,9 +16,15 @@ import { setupProfanityAnalyzer } from './profanity.js';
 import { setupSettings, setupStyleLibrary } from './settings.js';
 import { autosaver, libraryStore } from './storage.js';
 import { connectUpdates } from './updates.js';
+import { setupAccountMenu } from '../forge/forge-ui.js';
+import { account, waitForAccount, observeAccount } from '../forge/forge-account.js';
+import { unified, setOpenDocument } from '../forge/library.js';
+import { syncIndicator } from '../forge/status.js';
+import { publishingDialog } from '../forge/forge-publish.js';
 import { $, connectDesktopClose, connectImport, createManuscript, documentURL, errorMessage, exportBytes, fileName, getPreference, setPreference } from './ui.js';
 
-const store = libraryStore();
+let store;
+setupAccountMenu();
 let noticeTimer;
 function notice(message) {
   $('notice').textContent = message;
@@ -42,6 +48,8 @@ for (const button of document.querySelectorAll('[data-close]')) {
 async function start() {
   const id = new URLSearchParams(location.search).get('id');
   if (!validId(id)) throw new Error('Choose a manuscript from the library.');
+  await waitForAccount();
+  store = unified.bind();
   const record = await store.get(id);
   if (!record) throw new Error('This manuscript is missing from the local library.');
   let manuscript = record.current;
@@ -516,6 +524,28 @@ async function start() {
   });
 
   setupToolbarMenus();
+  const publish = document.createElement('button');
+  publish.textContent = 'Publish to ForgeStudios';
+  publish.addEventListener('click', () => void publishingDialog(snapshot).catch(error => notice(errorMessage(error))));
+  document.querySelector('.export-options').append(publish);
+  const indicator = syncIndicator(id);
+  if (indicator) {
+    const row = document.createElement('div');
+    row.className = 'editor-title-row';
+    title.before(row);
+    row.append(title, indicator);
+  }
+  setOpenDocument(() => id, flushBeforeLeaving);
+  const sessionOwner = account.user?.uid ?? null;
+  observeAccount(() => {
+    if ((account.user?.uid ?? null) === sessionOwner) return;
+    view.setProps({ editable: () => false });
+    document.querySelector('.workspace').inert = true;
+    title.disabled = true;
+    void flushBeforeLeaving().then(() => {
+      if (!account.loading) location.replace('./index.html');
+    }).catch(error => notice(errorMessage(error)));
+  });
   applyLayout(manuscript.settings);
   renderIndex();
   void document.fonts.ready.then(() => { reflow(manuscript.settings, true); updateStats(); });

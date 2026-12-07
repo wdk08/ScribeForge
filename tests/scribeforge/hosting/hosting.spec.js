@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/test';
+
+test('ScribeForge Hosting runs at root with account UI and offline first-line indentation', async ({ page, context }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await context.route('**/*', route => new URL(route.request().url()).origin === 'http://localhost:4277' ? route.continue() : route.abort());
+  await page.goto('/');
+  await expect(page).toHaveTitle(/ScribeForge/);
+  await expect(page.locator('.brand-logo')).toHaveJSProperty('complete', true);
+  await page.locator('.forge-account summary').click();
+  await page.getByRole('button', { name: 'Sign in / Create account' }).click();
+  const account = page.getByRole('dialog', { name: 'ForgeStudios account' });
+  await expect(account.getByLabel('Email', { exact: true })).toBeVisible();
+  await account.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => null));
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await page.locator('#new-manuscript').click();
+  await expect(page).toHaveURL(/4277\/editor\.html\?id=/);
+  const editor = page.getByRole('textbox', { name: 'Manuscript editor' });
+  await editor.fill('Hosting proof 雪 🪶 with a preserved first line.');
+  await editor.press('ControlOrMeta+Home');
+  await editor.press('Tab');
+  await expect(editor.locator('p').first()).toHaveCSS('text-indent', '48px');
+  await expect(editor.locator('p').first()).toHaveCSS('margin-left', '0px');
+  await expect(page.locator('#save-state')).toHaveText('Saved locally');
+  await context.setOffline(true);
+  await page.reload();
+  await expect(editor).toContainText('Hosting proof 雪 🪶');
+  await expect(editor.locator('p').first()).toHaveCSS('text-indent', '48px');
+  expect(errors).toEqual([]);
+});

@@ -52,3 +52,6 @@ recovery/
 /release-review/
 
 .npm-cache/
+
+# Generated locally from the pinned Firebase SDK before native compilation.
+/vendor/firebase/

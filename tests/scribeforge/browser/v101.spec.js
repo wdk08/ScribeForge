@@ -19,13 +19,13 @@ test('Tab indents selected paragraphs and undo, redo and outside focus still wor
   const editor = manuscriptEditor(page);
   await editor.press('ControlOrMeta+a');
   await editor.press('Tab');
-  for (const paragraph of await editor.locator('p').all()) await expect(paragraph).toHaveCSS('margin-left', '32px');
+  for (const paragraph of await editor.locator('p').all()) await expect(paragraph).toHaveCSS('text-indent', '32px');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(editor.locator('p').last()).toHaveCSS('margin-left', '0px');
+  await expect(editor.locator('p').last()).toHaveCSS('text-indent', '0px');
   await page.getByRole('button', { name: 'Redo', exact: true }).click();
-  await expect(editor.locator('p').last()).toHaveCSS('margin-left', '32px');
+  await expect(editor.locator('p').last()).toHaveCSS('text-indent', '32px');
   await editor.press('Shift+Tab');
-  await expect(editor.locator('p').last()).toHaveCSS('margin-left', '0px');
+  await expect(editor.locator('p').last()).toHaveCSS('text-indent', '0px');
   const title = page.getByRole('textbox', { name: 'Manuscript title' });
   await title.focus();
   await title.press('Tab');

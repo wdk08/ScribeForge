@@ -4,7 +4,7 @@ ScribeForge is Forge Studios’ local writing room for novels, short fiction, po
 
 Use [ScribeForge in your browser](https://wdk08.github.io/ScribeForge/) or see the [desktop downloads](https://github.com/wdk08/ScribeForge/releases/latest).
 
-See [RELEASE.md](RELEASE.md) for the manual release command.
+See [RELEASE.md](RELEASE.md) for the manual release command and [CHANGELOG.md](CHANGELOG.md) for the prepared 2.0.0 update. Source versions remain 1.0.2 until that command is run.
 
 ## Development
 
@@ -18,6 +18,14 @@ Use Node.js 20.19+ or 22.12+ and run `npm ci` from this directory.
 The macOS development app uses `~/Library/Application Support/com.scribeforge.desktop.dev/`. A production desktop build would use the separate `com.scribeforge.desktop` identifier and app-data directory. On Windows the directories live under roaming AppData. Browser development uses an IndexedDB database with the development identifier. The standalone browser build caches its application shell on HTTPS or localhost for offline reopening. Use **Export → ScribeForge (.stf)** to create a portable backup. Managed saves and exports are separate. The Recovery Checkpoint opens the previous completed save as a separate manuscript.
 
 On the first launch, ScribeForge copies the previous StoryForge manuscript library from the matching production or development profile. Open the new Pages address in the same browser profile to copy the previous browser library and preferences. Both original libraries remain available in their original storage. If a manuscript ID conflicts, ScribeForge retains both versions. Close the old app or browser tab before the first launch so its last save is included. Desktop preferences isolated in the previous OS webview profile may need to be set again.
+
+## ForgeStudios integration prepared for 2.0.0
+
+Sign in with email/password or Google to use the shared account, independent ScribeForge synchronization and PDF publishing. Local writing remains available without an account. New accounts see an upload notice before existing manuscripts synchronize; older accounts without a saved preference choose explicitly. Sync keeps local copies, checks revisions and preserves recoverable conflicts. Publication updates remain separate from automatic sync.
+
+Development uses the isolated demo backend by default. For account/cloud testing, start `SCRIBEFORGE_EMULATOR_PORT_OFFSET=5000 npm run forge:emulators` with Node 22 and Java 21+, then use the same offset with `npm run dev:browser` or `npm run dev:mac`. See [integration testing](docs/FORGESTUDIOS-INTEGRATION.md#local-testing) and [release readiness](docs/RELEASE-READINESS.md).
+
+The intended Firebase Hosting destination is https://scribe-forgestudios.web.app. Its build is validated, but automatic deployment is explicitly disabled. Pages and Hosting use separate browser storage origins; keep portable STF backups before changing origins.
 
 ## File formats
 

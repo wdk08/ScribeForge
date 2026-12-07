@@ -6,7 +6,8 @@ const source = path => fileURLToPath(new URL(path, import.meta.url));
 const theme = readFileSync(source('./js/theme.js'), 'utf8');
 
 export default defineConfig({
-  base: '/ScribeForge/',
+  base: process.env.SCRIBEFORGE_HOSTING_BUILD === 'true' ? '/' : '/ScribeForge/',
+  resolve: { alias: [{ find: /.*forge-config\.js$/, replacement: source('./js/forge/forge-config.production.js') }] },
   publicDir: false,
   define: { __SCRIBEFORGE_DEV__: 'false', __SCRIBEFORGE_OFFLINE__: 'true' },
   plugins: [{
@@ -21,7 +22,7 @@ export default defineConfig({
     },
   }],
   build: {
-    outDir: 'dist/browser',
+    outDir: process.env.SCRIBEFORGE_HOSTING_BUILD === 'true' ? 'dist/hosting' : 'dist/browser',
     target: ['safari15.6', 'chrome105', 'firefox103'],
     rollupOptions: { input: { library: source('./index.html'), manuscript: source('./editor.html') } },
   },

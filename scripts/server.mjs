@@ -23,7 +23,7 @@ createServer(async (req, res) => {
     }
     const data = await readFile(path);
     res.writeHead(200, { 'Content-Type': mime[extname(path)] ?? 'text/plain; charset=utf-8', 'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'",
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:* https://*.googleapis.com https://*.cloudfunctions.net https://forge-62b54.firebaseapp.com; script-src 'self' https://apis.google.com; frame-src 'self' http://127.0.0.1:* https://forge-62b54.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'",
     }).end(data);
   } catch { res.writeHead(404).end('Not found'); }
 }).listen(port, '127.0.0.1', () => console.log(`ScribeForge Browser Dev is available at http://localhost:${port}`));

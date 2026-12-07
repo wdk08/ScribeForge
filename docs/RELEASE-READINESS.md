@@ -1,37 +1,35 @@
-# Public release readiness
+# ScribeForge 2.0.0 release preparation
 
-This records acceptance requirements, not a claim that an update has shipped. The
-owner authorized pushing the clean GPLv3 history and publishing v1.0.0 after all
-required checks pass. No release is triggered by a source push.
+The source version remains **1.0.2**. The owner will run `npm run release`, select major/2.0.0 and confirm the tag. No 2.0.0 version bump, tag, installer packaging, release publication or Hosting deployment is part of this preparation.
 
-## Locally configured
+## Backend compatibility
 
-- First official version 1.0.0, main branch, repository wdk08/ScriptForge.
-- Existing app identifier com.scriptforge.desktop retained.
-- Official Tauri v2 updater, HTTPS GitHub metadata, version-bound signature verification and default newer-only comparison.
-- Owner's public verification key embedded; private key/password remain outside source/packages.
-- Native once-per-launch state, manual Help check, one About dialog using actual native version, styled dialogs and real/indeterminate progress.
-- Verified download/install phases, Windows installer exit handling, macOS restart deferral, and save/recovery/preference barriers.
-- Manual release workflow for both macOS architectures and Windows x64, signed updater artifacts, Mac ad hoc signature/architecture checks and unsigned Windows status checks.
-- Secrets/user data/historical validation excluded. Curated test fixtures anonymized; third-party notices retained.
-- Initial commit identity configured locally as wdk08 with the owner's approved GitHub no-reply address; global Git settings unchanged.
+The owner confirmed successful production deployment, all 58 backend emulator tests and production verification checks. Independent read-only checks confirmed the required production Functions are present: initializeAccount, completeAccountSetup, setScribeForgeSync, commitCompressedProject, reserveUpload, uploadReserved, downloadManaged, publishing and cleanUploads. All registered ScribeForge Firebase web configuration fields match the client. Both new callable endpoints reject anonymous requests with HTTP 401/UNAUTHENTICATED.
 
-## Still required before publication
+Client emulator tests exercise the current source contracts for independent defaults/choices, managed manifests, callable revision commits, idempotent retries, stale-write rejection, quota refusal, asset cleanup, authenticated reads, suspension/session controls, cross-device offline conflicts and publication permissions. No authenticated production writing or test-account creation was performed during frontend preparation; authenticated production verification is the owner's reported backend result.
 
-- Conditional release authorization was provided for v1.0.0. Preserve the original development commit privately and push only the clean publication history.
-- Validate the new GPLv3 source/notice packaging in the approved cross-platform workflow. The owner authorized GPL-3.0-only for original code/artwork. Piper is rebuilt from pinned sources; actual source archive and voice tests are required. See docs/LICENSING-REVIEW.md.
-- Every native build must verify real updater bytes and signed versions against the embedded public key. No paid Apple/Windows credentials are required under the owner-selected ad hoc/unnotarized Mac and unsigned Windows policy. Repository security settings are not changed automatically.
-- Review the source inventory and full-history audit. No destructive Git operation is required.
-- Execute Intel/Windows CI builds and verify actual signatures/installers on those platforms. Apple Silicon compilation alone proves neither.
-- Verify public metadata/binary access after an approved release exists.
-- Validate desktop builds must pass on the exact main SHA, including real installed-version download/install/restart/data-preservation tests on both Mac architectures and Windows. Official release enforces this prerequisite before creating a draft. See docs/PLATFORM-VALIDATION.md for test isolation and OS-policy limits.
+## Final validation
 
-## Audit boundaries
+- Release identity/version/storage preflight and JavaScript syntax checks pass.
+- 32 JavaScript regressions, 22 browser regressions and eight native Rust tests pass. The normally ignored native callback fixture is explicitly exercised by the authentication acceptance tests.
+- The complete 12-workflow ScribeForge emulator acceptance suite passed in one final run against the updated backend source.
+- Production Pages/browser and root-URL Hosting builds pass, with offline smoke checks. They contain the registered production app configuration and exclude the demo configuration/test entry points.
+- Existing STF formatting, IDs, cover artwork and local-storage isolation remain compatible. Compression round trips and performance measurements are in storage-benchmarks.json.
 
-.gitignore excludes dependencies/build outputs, .env/private key/certificate files, local grants, databases, local screenplay folders, recovery/backups and historical validation/. Curated screenplay/media fixtures remain included. No private signing key is read by the public-key helper. GPL-3.0-only is explicitly authorized for original work, with third-party licenses retained. Original development commit 3ae83aa is preserved privately; public history starts with clean licensed snapshot f6e9776.
+## Desktop distribution and updater gap
 
-The audit prints filenames/categories rather than matched secret values. Pattern scanning supplements manual review; it cannot guarantee detection of every sensitive item. Third-party license obligations remain separate and mandatory.
+The workflow targets aarch64-apple-darwin, x86_64-apple-darwin and x86_64-pc-windows-msvc and requires all three installers before publishing. Asset upload retries, integrity readback and version-bound updater signature verification are implemented. The production bundle ID remains com.scribeforge.desktop, the development ID stays separate, and the updater endpoint is the ScribeForge GitHub release's latest.json.
 
-## Licensing and next steps
+GitHub currently reports no repository Actions secrets or variables. Therefore updater signing is **not configured**: TAURI_SIGNING_PRIVATE_KEY and SCRIBEFORGE_UPDATER_PUBLIC_KEY are missing, as is the optional private-key password secret. Platform signing credentials are also absent. The current v1.0.2 release contains only three manual installers. The existing workflow can produce manual installers (ad-hoc macOS, unsigned Windows), but will omit signed updater artifacts/latest.json until the owner supplies a ScribeForge-specific key pair. No key was read, generated or committed. Do not describe automatic update delivery as production-ready until this is resolved.
 
-Local GPL metadata, full license/notices, packaged legal UI, traceable Piper source build and source-release workflow gates have been implemented. No functionality was removed. No voice weights are bundled. Source archives are generated locally before any approved upload. See docs/PLATFORM-VALIDATION.md for the owner-confirmed choice to omit paid publisher credentials and the remaining separate Intel/Windows/real-installed-update checks. Nothing in local licensing preparation proves a public or installed update has succeeded.
+No installers were built in this preparation. Local native tests validate the updater against controlled signed fixtures; actual Intel/Windows packaging and installed-update/restart checks remain platform release validation.
+
+## Hosting and known limitations
+
+Automatic Hosting deployment remains explicitly disabled (`if: false && ...`) and the intended destination remains scribe-forgestudios.web.app. Pages deployment is manual. No production IAM, quotas, billing or flags were changed. The secure Hosting boundary remains separately approved infrastructure work.
+
+Publication PDFs remain rasterized; native print produces selectable text, but automatic byte capture and print-layout parity are not implemented. Dust jackets/flaps are unsupported by the current schema. Real native Google OAuth and installed-app update/platform checks remain manual. See PDF-PUBLISHING.md and FORGESTUDIOS-VALIDATION.md.
+
+## Owner release steps
+
+After the approved source commit is pushed and the checkout is clean, run `npm run release`, select major or 2.0.0, review validation and type v2.0.0 only when ready. The script synchronizes versions, commits and atomically pushes the tag; GitHub Actions then builds the three installer targets. Configure updater signing first if automatic delivery is required. Keep Hosting disabled through this desktop release.
