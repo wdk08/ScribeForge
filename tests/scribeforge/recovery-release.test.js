@@ -4,7 +4,8 @@ import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
-import {recovery,assertWindowsOrigin,assertSourceDiff,validateManifest,validateOutput} from '../../scripts/recover-v2.0.0.mjs';
+import {execFileSync} from 'node:child_process';
+import {recovery,assertWindowsOrigin,assertSourceDiff,validateManifest,validateOutput,attachReadOnlyDMG} from '../../scripts/recover-v2.0.0.mjs';
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fixture=()=>({artifact:{id:recovery.artifact,name:'scribeforge-x86_64-pc-windows-msvc',expired:false,expires_at:'2099-01-01T00:00:00Z',digest:'sha256:'+recovery.zipHash,workflow_run:{id:recovery.run,head_sha:recovery.source}},workflow:{id:recovery.run,head_sha:recovery.source,path:'.github/workflows/release.yml',status:'completed'},jobs:[{id:recovery.job,conclusion:'success',steps:['Package ScribeForge','Verify generated updater bytes and signed version through the official Tauri plugin','Run actions/upload-artifact@v4'].map(name=>({name,conclusion:'success'}))}]});
 const artifacts=['ScribeForge_2.0.0_aarch64.app.tar.gz','ScribeForge_2.0.0_x64.app.tar.gz',recovery.exe];
@@ -54,4 +55,21 @@ test('recovery workflow only builds the Macs, gates publication and verifies pub
  assert.ok(!windows.includes('cargo '));assert.ok(!windows.includes('npm '));assert.ok(!windows.includes('tauri '));
  assert.ok(windows.includes('Get-AuthenticodeSignature'));assert.ok(windows.includes('VersionInfo'));
  assert.ok(!text.includes('firebase deploy'));assert.ok(!text.includes('id-token: write'));
+});
+
+
+test('read-only DMG attach answers its license prompt through stdin rather than cancelling on EOF',()=>{
+ const prompt="const fs=require('node:fs');const answer=fs.readFileSync(0,'utf8');if(answer!=='Y\\n'){process.stderr.write('attach canceled');process.exit(1);}process.stdout.write('mounted');";
+ assert.throws(()=>execFileSync(process.execPath,['-e',prompt],{encoding:'utf8',stdio:'pipe'}));
+ const result=attachReadOnlyDMG('/fixture/ScribeForge.dmg','/fixture/mount',(command,args,options)=>{
+  assert.equal(command,'hdiutil');
+  assert.deepEqual(args,['attach','-nobrowse','-readonly','-mountpoint','/fixture/mount','/fixture/ScribeForge.dmg']);
+  assert.equal(options.input,'Y\n');
+  return execFileSync(process.execPath,['-e',prompt],options);
+ });
+ assert.equal(result,'mounted');
+});
+
+test('DMG attach errors remain fatal and cannot skip mounted-app verification',()=>{
+ assert.throws(()=>attachReadOnlyDMG('image','mount',()=>{throw Error('mount failed');}),/mount failed/);
 });

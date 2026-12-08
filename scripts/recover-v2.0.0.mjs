@@ -60,6 +60,12 @@ async function prepare(){
 }
 function appDir(){return resolve(process.env.RECOVERY_APP_DIR??'app');}
 async function prepareApp(){const base=await common(),app=appDir();assert.equal(run('git',['rev-parse','HEAD'],app).trim(),recovery.source);assert.equal(run('git',['status','--porcelain','--untracked-files=no'],app).trim(),'');run('git',['apply','--check',join(sources(),'ScribeForge_2.0.0-packaging.patch')],app);run('git',['apply',join(sources(),'ScribeForge_2.0.0-packaging.patch')],app);assert.equal(sha(await readFile(join(app,'scripts/release-desktop.mjs'))),base.patchedHelperSha256);assert.equal(run('git',['diff','--name-only'],app).trim(),'scripts/release-desktop.mjs');console.log('Original application source prepared with only the reviewed packaging patch.');}
+// hdiutil displays the app's bundled GPL license before mounting. Closed stdin
+// cancels attachment in CI; explicitly accept that license once, without
+// disabling read-only mounting or any subsequent integrity validation.
+export function attachReadOnlyDMG(image,mount,execute=execFileSync){
+ return execute('hdiutil',['attach','-nobrowse','-readonly','-mountpoint',mount,image],{encoding:'utf8',input:'Y\n',maxBuffer:300*1024*1024});
+}
 async function verifyMac(){
  const base=await common(),app=appDir(),target=process.env.RECOVERY_TARGET;assert.ok(['aarch64-apple-darwin','x86_64-apple-darwin'].includes(target));
  assert.equal(run('git',['rev-parse','HEAD'],app).trim(),recovery.source);assert.equal(run('git',['diff','--name-only'],app).trim(),'scripts/release-desktop.mjs');assert.equal(sha(await readFile(join(app,'scripts/release-desktop.mjs'))),base.patchedHelperSha256);
@@ -75,7 +81,7 @@ async function verifyMac(){
  run('python3',['-c',`import tarfile,sys,pathlib\nwith tarfile.open(sys.argv[1]) as t:\n members=t.getmembers();assert members and sum(m.size for m in members)<512*1024*1024\n assert all(pathlib.PurePosixPath(m.name).parts[0]=='ScribeForge.app' and '..' not in pathlib.PurePosixPath(m.name).parts for m in members)\n t.extractall(sys.argv[2],filter='data')`,join(pkg,descriptor.updateAsset),extracted]);
  inspect(join(extracted,'ScribeForge.app'));run('diff',['-qr',bundle,join(extracted,'ScribeForge.app')]);
  run('hdiutil',['verify',join(pkg,descriptor.installer)]);const mount=await mkdtemp(join(tmpdir(),'scribe-dmg-'));let mounted=false;
- try{run('hdiutil',['attach','-nobrowse','-readonly','-mountpoint',mount,join(pkg,descriptor.installer)]);mounted=true;inspect(join(mount,'ScribeForge.app'));run('diff',['-qr',bundle,join(mount,'ScribeForge.app')]);}finally{if(mounted)run('hdiutil',['detach',mount]);}
+ try{attachReadOnlyDMG(join(pkg,descriptor.installer),mount);mounted=true;inspect(join(mount,'ScribeForge.app'));run('diff',['-qr',bundle,join(mount,'ScribeForge.app')]);}finally{if(mounted)run('hdiutil',['detach',mount]);}
  await save(join(pkg,'recovery-proof.json'),{target,source:recovery.source,controller:base.controller,patchSha256:base.patchSha256,bundleIdentifier:'com.scribeforge.desktop',version:recovery.version,architecture:arch,codesign:'ad-hoc verified',dmgAndArchiveMatch:true,files:await snapshot(pkg)});
  console.log('Mac app, updater archive and mounted DMG passed identity/version, architecture and codesign checks.');
 }
